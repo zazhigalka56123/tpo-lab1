@@ -1,0 +1,114 @@
+@startuml Domain Model
+
+title Доменная модель: Сцена из текста
+
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam class {
+    BackgroundColor WhiteSmoke
+    BorderColor Black
+    ArrowColor Black
+}
+
+package "Domain Model" {
+
+    class Person {
+        + name: String
+        + isSliding: Boolean
+        + targetWindow: Window?
+        + lastDiscovery: String?
+        --
+        + slideToWindow(window: Window)
+        + stopSliding()
+        + discover(observation: String)
+        + equals(other: Any?): Boolean
+        + hashCode(): Int
+    }
+
+    class Speaker {
+        + platform: Platform?
+        + isAddressing: Boolean
+        + isOnPlatform: Boolean
+        --
+        + addressCrowd(crowd: Crowd)
+        + stopAddressing()
+        ~ setPlatform(platform: Platform?)
+    }
+
+    class Crowd {
+        + mood: Mood
+        + cheerCount: Int
+        + isCheering: Boolean
+        --
+        + cheer()
+        + excite()
+        + calmDown()
+    }
+
+    enum Mood {
+        CALM
+        EXCITED
+        CHEERING
+    }
+
+    class Building {
+        + name: String
+        + floors: Int
+        + windows: List<Window>
+        + platform: Platform?
+        + hasPlatform: Boolean
+        --
+        + addWindow(floor: Int, isMajestic: Boolean): Window
+        + getWindowsOnFloor(floor: Int): List<Window>
+        + getMajesticWindows(): List<Window>
+        ~ setPlatform(platform: Platform?)
+    }
+
+    class Window <<data class>> {
+        + floor: Int
+        + isMajestic: Boolean
+    }
+
+    class Platform {
+        + building: Building?
+        + speaker: Speaker?
+        + hasSpeaker: Boolean
+        + isInFrontOfBuilding: Boolean
+        --
+        + placeInFrontOf(building: Building)
+        + placeSpeaker(speaker: Speaker)
+        + removeSpeaker()
+    }
+
+    class Scene {
+        + arthur: Person
+        + crowd: Crowd
+        + building: Building
+        + platform: Platform
+        + speaker: Speaker
+        --
+        + play()
+    }
+
+    Person <|-- Speaker : extends
+
+    Crowd *-- Mood : contains
+    Building o-- "0..*" Window : owns
+    Building o-- "0..1" Platform : has
+
+    Platform --> "0..1" Building : in front of
+    Platform --> "0..1" Speaker : hosts
+
+    Person --> "0..1" Window : targets
+    Speaker --> "0..1" Platform : stands on
+    Speaker ..> Crowd : addressCrowd → cheer()
+
+    Scene --> Person : arthur
+    Scene --> Crowd : crowd
+    Scene --> Building : building
+    Scene --> Platform : platform
+    Scene --> Speaker : speaker
+}
+
+@enduml

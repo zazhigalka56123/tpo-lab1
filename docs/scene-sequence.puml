@@ -1,0 +1,88 @@
+@startuml Scene Sequence Diagram
+
+title Диаграмма последовательности: Scene.play()
+
+skinparam backgroundColor white
+skinparam sequenceArrowThickness 2
+skinparam roundcorner 10
+skinparam maxmessagesize 60
+
+actor User
+participant "scene\n:Scene" as Scene
+participant "speaker\n:Speaker" as Speaker
+participant "crowd\n:Crowd" as Crowd
+participant "arthur\n:Person" as Arthur
+participant "building\n:Building" as Building
+
+User -> Scene : play()
+activate Scene
+
+note over Scene
+    "После того, как толпа вновь разразилась
+    ликующими криками, Артур обнаружил, что
+    он скользит по воздуху к одному из
+    величественных окон второго этажа здания,
+    перед которым стоял помост, с которого
+    оратор обращался к народу."
+end note
+
+== Оратор обращается к толпе ==
+
+Scene -> Building : getMajesticWindows()
+activate Building
+return List<Window>
+
+Scene -> Speaker : addressCrowd(crowd)
+activate Speaker
+Speaker -> Speaker : check(isOnPlatform)
+Speaker -> Speaker : isAddressing = true
+Speaker -> Crowd : cheer()
+activate Crowd
+Crowd -> Crowd : mood = CHEERING
+Crowd -> Crowd : cheerCount++
+return
+return
+
+note right of Speaker
+    isAddressing: true
+end note
+
+note right of Crowd
+    mood: CHEERING
+    cheerCount: 1
+end note
+
+== Артур обнаруживает скольжение ==
+
+Scene -> Arthur : discover("скольжение по воздуху")
+activate Arthur
+Arthur -> Arthur : lastDiscovery = "скольжение по воздуху"
+return
+
+note right of Arthur
+    lastDiscovery: "скольжение по воздуху"
+end note
+
+== Артур скользит к окну ==
+
+Scene -> Arthur : slideToWindow(window)
+activate Arthur
+Arthur -> Arthur : isSliding = true
+Arthur -> Arthur : targetWindow = window
+return
+
+note right of Arthur
+    isSliding: true
+    targetWindow: Window(floor=2, majestic=true)
+end note
+
+return
+
+note over Scene
+    Итоговое состояние:
+    • Толпа ликует (CHEERING)
+    • Оратор обращается к народу
+    • Артур скользит к величественному окну
+end note
+
+@enduml

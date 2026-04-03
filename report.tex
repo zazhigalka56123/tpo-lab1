@@ -1,0 +1,749 @@
+\documentclass[a4paper,12pt]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T2A]{fontenc}
+\usepackage[russian]{babel}
+\usepackage{geometry}
+\usepackage{longtable}
+\usepackage{listings}
+\usepackage{hyperref}
+\usepackage{color}
+\usepackage{tikz}
+\usepackage{amsmath}
+
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric}
+
+\geometry{left=25mm,right=25mm,top=25mm,bottom=25mm}
+
+\lstset{
+language=Java,
+basicstyle=\ttfamily\small,
+keywordstyle=\color{blue},
+commentstyle=\color{gray},
+breaklines=true,
+frame=single
+}
+
+\begin{document}
+
+%--------------------------------
+% ТИТУЛЬНИК
+%--------------------------------
+
+\begin{titlepage}
+
+\begin{center}
+
+Санкт-Петербургский национальный исследовательский университет\\
+информационных технологий, механики и оптики\\
+(Университет ИТМО)
+
+\vspace{1cm}
+
+Факультет программной инженерии и компьютерной техники
+
+\vspace{3cm}
+
+{\Large Лабораторная работа №1}
+
+\vspace{0.5cm}
+
+по дисциплине
+
+{\Large «Тестирование программного обеспечения»}
+
+\vspace{1cm}
+
+Вариант: 3106
+
+\end{center}
+
+\vspace{4cm}
+
+\begin{flushright}
+
+Выполнили:\\
+студенты группы P3331
+
+Барашко Арсений\\
+Иван Пасечник
+
+\vspace{1cm}
+
+Проверил:\\
+Миняев Игорь
+
+\end{flushright}
+
+\vfill
+
+\begin{center}
+Санкт-Петербург\\
+2026
+\end{center}
+
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+%================================
+% ОПИСАНИЕ ЗАДАНИЯ
+%================================
+
+\section{Описание задания}
+
+Цель лабораторной работы --- изучение методов тестирования программного обеспечения:
+методов <<чёрного ящика>>, <<белого ящика>> и доменного моделирования.
+
+\begin{enumerate}
+\item Провести тестирование функции $\mathrm{arctg}(x)$, реализованной через ряд Тейлора,
+      с применением анализа эквивалентных классов и граничных значений.
+\item Провести тестирование алгоритма Фибоначчиевой кучи методом белого ящика
+      с использованием механизма характерных точек трассировки.
+\item Построить доменную модель по текстовому описанию и протестировать её.
+\end{enumerate}
+
+%================================
+% ЗАДАНИЕ 1 — ARCTAN
+%================================
+
+\newpage
+\section{Задание 1. Тестирование функции \texorpdfstring{$\mathrm{arctg}(x)$}{arctan(x)}}
+
+\subsection{Математическая постановка}
+
+Функция вычисляется через разложение в степенной ряд Тейлора:
+
+\[
+\mathrm{arctg}(x) = \sum_{n=0}^{\infty} (-1)^n \frac{x^{2n+1}}{2n+1}
+= x - \frac{x^3}{3} + \frac{x^5}{5} - \frac{x^7}{7} + \cdots
+\]
+
+Ряд сходится при $|x| \le 1$.
+На границах $x = \pm 1$ ряд сходится медленно, поэтому требуется большое число итераций.
+
+Итерационный процесс прекращается, когда очередной член ряда по модулю становится меньше
+заданной точности $\varepsilon$:
+
+\[
+\left| \frac{x^{2n+1}}{2n+1} \right| < \varepsilon
+\]
+
+Функция принимает два параметра:
+\begin{itemize}
+\item $x \in [-1,\, 1]$ --- аргумент;
+\item $\varepsilon > 0$ --- требуемая точность вычисления (по умолчанию $10^{-10}$).
+\end{itemize}
+
+\subsection{Анализ эквивалентных классов}
+
+Разбиение на эквивалентные классы строится по трём критериям:
+область допустимых значений $x$, граничные случаи и корректность $\varepsilon$.
+
+\begin{longtable}{|c|p{5cm}|c|p{4.5cm}|}
+\hline
+\textbf{Класс} & \textbf{Описание} & \textbf{Пример} & \textbf{Ожидаемое поведение} \\
+\hline
+EC1 & $x = 0$, центральная точка & $0{.}0$ & $\mathrm{arctg}(0) = 0$ \\
+\hline
+EC2 & $0 < x < 1$, положительные значения & $0{.}5$ & Нормальная сходимость ряда \\
+\hline
+EC3 & $-1 < x < 0$, отрицательные значения & $-0{.}5$ & Нечётность: $\mathrm{arctg}(-x) = -\mathrm{arctg}(x)$ \\
+\hline
+EC4 & $x = 1$, правая граница области & $1{.}0$ & $\mathrm{arctg}(1) = \pi/4$, медленная сходимость \\
+\hline
+EC5 & $x = -1$, левая граница области & $-1{.}0$ & $\mathrm{arctg}(-1) = -\pi/4$ \\
+\hline
+EC6 & $|x| > 1$, вне области сходимости & $1{.}5$, $-2{.}0$ & \texttt{IllegalArgumentException} \\
+\hline
+EC7 & $x = \mathrm{NaN}$, некорректный ввод & \texttt{NaN} & \texttt{IllegalArgumentException} \\
+\hline
+EC8 & $\varepsilon \le 0$, некорректная точность & $-10^{-5}$, $0{.}0$ & \texttt{IllegalArgumentException} \\
+\hline
+\caption{Классы эквивалентности для тестирования $\mathrm{arctg}(x)$}
+\end{longtable}
+
+\subsection{Граничные значения}
+
+Граничный анализ применяется к крайним точкам области определения $[-1, 1]$
+и значениям рядом с ними:
+
+\begin{longtable}{|c|c|p{7cm}|}
+\hline
+\textbf{Значение $x$} & \textbf{Ожидаемый результат} & \textbf{Комментарий} \\
+\hline
+$-1{.}01$ & IAE & Первое значение вне области \\
+\hline
+$-1{.}0$ & $-\pi/4 \approx -0{.}7854$ & Левая граница, включена \\
+\hline
+$-0{.}001$ & $\approx -0{.}001$ & Значение у нуля слева \\
+\hline
+$0{.}0$ & $0{.}0$ & Центр области \\
+\hline
+$0{.}001$ & $\approx 0{.}001$ & Значение у нуля справа \\
+\hline
+$1{.}0$ & $\pi/4 \approx 0{.}7854$ & Правая граница, включена \\
+\hline
+$1{.}01$ & IAE & Первое значение вне области \\
+\hline
+\caption{Граничные значения аргумента $x$}
+\end{longtable}
+
+\subsection{Математические свойства как основа тестирования}
+
+Помимо разбиения на классы, тесты опираются на алгебраические свойства $\mathrm{arctg}$:
+
+\begin{itemize}
+\item \textbf{Нечётность}: $\mathrm{arctg}(-x) = -\mathrm{arctg}(x)$ для всех $x \in [-1, 1]$.
+      Позволяет проверить симметрию реализации и исключить ошибки знака.
+
+\item \textbf{Монотонность}: при $x_1 < x_2$ выполняется $\mathrm{arctg}(x_1) < \mathrm{arctg}(x_2)$.
+      Проверяется на равномерной сетке значений в области $[-1, 1]$.
+
+\item \textbf{Ограниченность диапазона}: $\mathrm{arctg}(x) \in [-\pi/4,\, \pi/4]$
+      для всех $x \in [-1, 1]$.
+
+\item \textbf{Предел при малых $x$}: $\mathrm{arctg}(x) \approx x$ при $x \to 0$.
+      Для $x = 10^{-8}$ разница с $x$ не превышает $10^{-15}$.
+
+\item \textbf{Табличные значения}: $\mathrm{arctg}(1/\sqrt{3}) = \pi/6$, $\mathrm{arctg}(1) = \pi/4$.
+\end{itemize}
+
+\subsection{Покрытие тестами по классам эквивалентности}
+
+\begin{longtable}{|p{4.5cm}|c|p{5.5cm}|}
+\hline
+\textbf{Тест} & \textbf{Класс} & \textbf{Что проверяется} \\
+\hline
+\texttt{testZero} & EC1 & $\mathrm{arctg}(0) = 0$ \\
+\hline
+\texttt{testAgainstMathAtan(0.5)} & EC2 & Сравнение с эталонной \texttt{Math.atan} \\
+\hline
+\texttt{testAgainstMathAtan(-0.5)} & EC3 & Отрицательные значения, нечётность \\
+\hline
+\texttt{testOne} & EC4 & Правая граница $x = 1$, $\pi/4$ \\
+\hline
+\texttt{testMinusOne} & EC5 & Левая граница $x = -1$, $-\pi/4$ \\
+\hline
+\texttt{testOutOfRange(1.01), ...(2.0)} & EC6 & $|x|>1$ $\to$ IAE \\
+\hline
+\texttt{testNaN} & EC7 & $x = \mathrm{NaN}$ $\to$ IAE \\
+\hline
+\texttt{testNegativeEpsilon, testZeroEpsilon} & EC8 & $\varepsilon \le 0$ $\to$ IAE \\
+\hline
+\texttt{testOddFunction} & EC2+EC3 & Нечётность по набору значений \\
+\hline
+\texttt{testMonotonicity} & EC1--EC5 & Монотонность на равномерной сетке \\
+\hline
+\texttt{testRange} & EC1--EC5 & $\mathrm{arctg}(x) \in [-\pi/4, \pi/4]$ \\
+\hline
+\texttt{testVerySmallX} & EC2 & Предел $\mathrm{arctg}(x) \approx x$ при $x \to 0$ \\
+\hline
+\texttt{testKnownValues} & EC1, EC2, EC4 & Табличные значения $\pi/6$, $\pi/4$ \\
+\hline
+\texttt{testCoarse/Medium/HighPrecision} & EC2 & Зависимость точности от $\varepsilon$ \\
+\hline
+\caption{Покрытие классов эквивалентности тестами}
+\end{longtable}
+
+%================================
+% ЗАДАНИЕ 2 — FIBONACCI HEAP
+%================================
+
+\newpage
+\section{Задание 2. Тестирование Фибоначчиевой кучи методом белого ящика}
+
+\subsection{Контекст: сложность тестирования алгоритмов}
+
+Тестирование сложных алгоритмических структур данных сопряжено с принципиальной
+трудностью: проверка только входных и выходных данных (подход <<чёрного ящика>>)
+недостаточна.
+Алгоритм может возвращать корректный результат, но идти совершенно другим путём ---
+например, не выполнять консолидацию, пропускать каскадное вырезание, или обходить
+ветку обновления минимума.
+
+Фибоначчиева куча --- структура данных для приоритетных очередей с амортизированно
+оптимальными характеристиками --- особенно уязвима к таким ситуациям:
+ключевая сложность операций (\textit{extractMin}, \textit{decreaseKey}) проявляется
+именно в побочных процессах внутри алгоритма (консолидация деревьев, каскадное вырезание).
+
+\subsection{Метод белого ящика: механизм трассировки}
+
+Для верификации внутреннего поведения используется механизм \textbf{характерных точек трассировки}.
+Его идея: в ключевых точках алгоритма генерируются типизированные события, которые
+внешний наблюдатель может перехватывать и анализировать.
+
+Механизм реализован через два компонента:
+
+\subsubsection{TracePoint --- типизированные характерные точки}
+
+Все точки трассировки определены в виде \texttt{sealed interface} с вложенными \texttt{enum class}
+для каждой операции:
+
+\begin{lstlisting}
+sealed interface TracePoint {
+    enum class Insert      : TracePoint { START, TO_EMPTY, UPDATE_MIN, NO_UPDATE, END }
+    enum class ExtractMin  : TracePoint { START, EMPTY, CHILD_PROMOTE, SINGLE_ROOT, CONSOLIDATE, END }
+    enum class Consolidate : TracePoint { START, LINK, END }
+    enum class DecreaseKey : TracePoint { START, INVALID, NO_CUT, CUT, UPDATE_MIN, END }
+    enum class Cut         : TracePoint { CUT, CASCADING_MARK, CASCADING_CUT }
+    enum class Delete      : TracePoint { START, END }
+    enum class Union       : TracePoint { START, OTHER_EMPTY, THIS_EMPTY, MERGE, END }
+}
+\end{lstlisting}
+
+Такая структура даёт полную типобезопасность: компилятор запрещает использование
+несуществующих точек, а код однозначно указывает, к какой операции принадлежит каждое событие.
+
+\subsubsection{TraceListener --- интерфейс наблюдателя}
+
+\begin{lstlisting}
+fun interface TraceListener {
+    fun onTrace(point: TracePoint)
+}
+\end{lstlisting}
+
+\texttt{TraceListener} является функциональным интерфейсом (\texttt{fun interface}),
+что позволяет передавать его как лямбду.
+В тестах это используется следующим образом:
+
+\begin{lstlisting}
+val trace = mutableListOf<TracePoint>()
+heap.listener = TraceListener { trace.add(it) }
+\end{lstlisting}
+
+Все точки, которые проходит алгоритм, накапливаются в списке \texttt{trace}.
+
+\subsection{Что даёт трассировка}
+
+Механизм трассировки позволяет верифицировать три класса свойств:
+
+\begin{itemize}
+\item \textbf{Точная последовательность событий}: тест проверяет полный список точек в
+      заданном порядке. Пример для вставки в пустую кучу:
+      \(\texttt{[Insert.START, Insert.TO\_EMPTY, Insert.END]}\).
+
+\item \textbf{Наличие конкретного события}: тест проверяет, что алгоритм посетил
+      определённую ветвь. Например, что после \textit{extractMin} действительно
+      запустилась консолидация (\texttt{ExtractMin.CONSOLIDATE in trace}).
+
+\item \textbf{Сложные сценарии}: каскадное вырезание при \textit{decreaseKey} ---
+      событие \texttt{Cut.CASCADING\_CUT} возникает только при специфической
+      структуре кучи после серии операций.
+\end{itemize}
+
+\subsection{Граф характерных точек операции INSERT}
+
+\begin{center}
+\begin{tikzpicture}[
+  node distance=1.6cm,
+  box/.style={rectangle, draw, rounded corners, minimum width=3.2cm,
+              minimum height=0.7cm, font=\ttfamily\small, align=center}
+]
+
+\node[box] (s1) {\scriptsize Insert.START};
+\node[box, below of=s1] (empty) {\scriptsize Insert.TO\_EMPTY};
+\node[box, below of=empty] (e1) {\scriptsize Insert.END};
+
+\node[box, right=2.5cm of s1] (s2) {\scriptsize Insert.START};
+\node[box, below of=s2] (noupd) {\scriptsize Insert.NO\_UPDATE};
+\node[box, below of=noupd] (e2) {\scriptsize Insert.END};
+
+\node[box, right=2.5cm of s2] (s3) {\scriptsize Insert.START};
+\node[box, below of=s3] (updmin) {\scriptsize Insert.UPDATE\_MIN};
+\node[box, below of=updmin] (e3) {\scriptsize Insert.END};
+
+\draw[->, thick] (s1) -- (empty) node[midway, left, font=\small] {пустая};
+\draw[->, thick] (empty) -- (e1);
+
+\draw[->, thick] (s2) -- (noupd) node[midway, left, font=\small] {key $>$ min};
+\draw[->, thick] (noupd) -- (e2);
+
+\draw[->, thick] (s3) -- (updmin) node[midway, left, font=\small] {key $<$ min};
+\draw[->, thick] (updmin) -- (e3);
+
+\node[above=0.4cm of s1, font=\small\itshape] {куча пуста};
+\node[above=0.4cm of s2, font=\small\itshape] {не обновлять min};
+\node[above=0.4cm of s3, font=\small\itshape] {обновить min};
+
+\end{tikzpicture}
+\end{center}
+
+\subsection{Таблица характерных точек по операциям}
+
+\begin{longtable}{|l|p{8.5cm}|}
+\hline
+\textbf{Операция} & \textbf{Характерные точки} \\
+\hline
+\texttt{insert} &
+  \texttt{START} $\to$
+  \{\texttt{TO\_EMPTY} $|$ \texttt{UPDATE\_MIN} $|$ \texttt{NO\_UPDATE}\} $\to$
+  \texttt{END} \\
+\hline
+\texttt{extractMin} &
+  \texttt{START} $\to$
+  \{\texttt{EMPTY} $|$
+  \texttt{SINGLE\_ROOT} $|$
+  (\texttt{CHILD\_PROMOTE}, \texttt{CONSOLIDATE})\} $\to$
+  \texttt{END} \\
+\hline
+\texttt{consolidate} &
+  \texttt{START}, повторяющийся \texttt{LINK} (при связывании деревьев),
+  \texttt{END} \\
+\hline
+\texttt{decreaseKey} &
+  \texttt{START} $\to$
+  \{\texttt{INVALID} $|$
+  \texttt{NO\_CUT} $|$
+  \texttt{CUT}\}
+  $[\to$ \texttt{UPDATE\_MIN}$]$
+  $\to$ \texttt{END} \\
+\hline
+\texttt{cut / cascadingCut} &
+  \texttt{CUT},
+  \texttt{CASCADING\_MARK} (пометить родителя),
+  \texttt{CASCADING\_CUT} (рекурсивный вырез) \\
+\hline
+\texttt{delete} &
+  \texttt{START} $\to$ (внутренний \texttt{decreaseKey} $+$ \texttt{extractMin}) $\to$ \texttt{END} \\
+\hline
+\texttt{union} &
+  \texttt{START} $\to$
+  \{\texttt{OTHER\_EMPTY} $|$ \texttt{THIS\_EMPTY} $|$ \texttt{MERGE}\} $\to$
+  \texttt{END} \\
+\hline
+\caption{Характерные точки трассировки Фибоначчиевой кучи}
+\end{longtable}
+
+\subsection{Стратегия проверки в тестах}
+
+\begin{longtable}{|l|l|p{5cm}|}
+\hline
+\textbf{Операция} & \textbf{Тип проверки} & \textbf{Пример утверждения} \\
+\hline
+\texttt{insert} (пустая) & Точная последовательность &
+  \texttt{assertEquals(listOf(START, TO\_EMPTY, END), trace)} \\
+\hline
+\texttt{extractMin} (1 элемент) & Точная последовательность &
+  \texttt{assertEquals(listOf(START, SINGLE\_ROOT, END), trace)} \\
+\hline
+\texttt{extractMin} ($\ge 2$) & Наличие событий &
+  \texttt{assertTrue(CONSOLIDATE in trace)} \\
+\hline
+\texttt{decreaseKey} (cut) & Наличие события &
+  \texttt{assertTrue(CUT in trace)} \\
+\hline
+\texttt{cascadingCut} & Наличие события &
+  \texttt{assertTrue(CASCADING\_CUT in trace)} \\
+\hline
+\texttt{delete} & Наличие событий &
+  \texttt{assertTrue(START in trace \&\& END in trace)} \\
+\hline
+\texttt{union} & Точная последовательность &
+  \texttt{assertEquals(listOf(START, MERGE, END), trace)} \\
+\hline
+\caption{Стратегия проверки трассировки по операциям}
+\end{longtable}
+
+%================================
+% ЗАДАНИЕ 3 — ДОМЕННАЯ МОДЕЛЬ
+%================================
+
+\newpage
+\section{Задание 3. Доменная модель}
+
+\subsection{Исходный текст}
+
+\begin{quote}
+После того как толпа вновь разразилась ликующими криками, Артур обнаружил,
+что он скользит по воздуху к одному из величественных окон здания.
+\end{quote}
+
+\subsection{Процесс выделения сущностей}
+
+Анализ текста ведётся по трём категориям языковых конструкций:
+
+\begin{itemize}
+\item \textbf{Существительные $\to$ сущности (классы):}
+  толпа (\texttt{Crowd}), Артур (\texttt{Person}),
+  окна (\texttt{Window}), здание (\texttt{Building}).
+  Из контекста также вытекают: оратор (\texttt{Speaker}) как причина криков толпы,
+  помост (\texttt{Platform}) как место, откуда обращаются к толпе.
+
+\item \textbf{Глаголы $\to$ методы и поведение:}
+  <<разразилась криками>> $\to$ \texttt{crowd.cheer()};
+  <<обнаружил>> $\to$ \texttt{arthur.discover(observation)};
+  <<скользит к окну>> $\to$ \texttt{arthur.slideToWindow(window)};
+  <<обратиться к толпе>> $\to$ \texttt{speaker.addressCrowd(crowd)}.
+
+\item \textbf{Прилагательные $\to$ свойства:}
+  <<величественные окна>> $\to$ \texttt{Window.isMajestic: Boolean};
+  <<ликующие крики>> $\to$ \texttt{Crowd.Mood.CHEERING}.
+\end{itemize}
+
+\subsection{Описание классов}
+
+\begin{longtable}{|l|p{3cm}|p{3cm}|p{3.5cm}|}
+\hline
+\textbf{Класс} & \textbf{Ключевые поля} & \textbf{Методы} & \textbf{Ответственность} \\
+\hline
+\texttt{Person} &
+  \texttt{name}, \texttt{isSliding}, \texttt{targetWindow}, \texttt{lastDiscovery} &
+  \texttt{slideToWindow}, \texttt{stopSliding}, \texttt{discover} &
+  Базовый персонаж, может скользить к окну и фиксировать наблюдения \\
+\hline
+\texttt{Speaker} &
+  \texttt{platform}, \texttt{isAddressing} &
+  \texttt{addressCrowd}, \texttt{stopAddressing} &
+  Наследник Person; обращается к толпе только стоя на помосте \\
+\hline
+\texttt{Crowd} &
+  \texttt{mood}, \texttt{cheerCount} &
+  \texttt{cheer} &
+  Хранит состояние настроения; реагирует на оратора \\
+\hline
+\texttt{Building} &
+  \texttt{name}, \texttt{floors}, \texttt{platform} &
+  \texttt{addWindow}, \texttt{getMajesticWindows}, \texttt{getWindowsOnFloor} &
+  Владеет окнами; связан с помостом \\
+\hline
+\texttt{Window} &
+  \texttt{floor}, \texttt{isMajestic} &
+  --- &
+  Неизменяемая сущность --- этаж и признак величественности \\
+\hline
+\texttt{Platform} &
+  \texttt{building}, \texttt{speaker} &
+  \texttt{placeInFrontOf}, \texttt{placeSpeaker}, \texttt{removeSpeaker} &
+  Управляет двусторонними связями со зданием и оратором \\
+\hline
+\texttt{Scene} &
+  \texttt{arthur}, \texttt{crowd}, \texttt{building}, \texttt{platform}, \texttt{speaker} &
+  \texttt{play} &
+  Точка входа --- инициализирует сцену и разворачивает сюжет \\
+\hline
+\caption{Классы доменной модели}
+\end{longtable}
+
+\subsection{Отношения между сущностями}
+
+\begin{itemize}
+\item \textbf{Наследование}: \texttt{Speaker} $\to$ \texttt{Person}.
+      Оратор является персонажем с расширенным поведением.
+
+\item \textbf{Агрегация}: \texttt{Building} $\owns$ \texttt{Window[]}.
+      Здание владеет коллекцией окон; окна живут в пределах здания.
+
+\item \textbf{Двусторонняя ассоциация}: \texttt{Platform} $\leftrightarrow$ \texttt{Building},
+      \texttt{Platform} $\leftrightarrow$ \texttt{Speaker}.
+      Платформа управляет обеими связями через \texttt{placeInFrontOf} и \texttt{placeSpeaker},
+      которые симметрично устанавливают ссылки на обоих сторонах.
+
+\item \textbf{Зависимость}: \texttt{Speaker} $\to$ \texttt{Crowd}.
+      Оратор воздействует на толпу через \texttt{addressCrowd(crowd)},
+      что вызывает \texttt{crowd.cheer()}.
+
+\item \textbf{Зависимость}: \texttt{Person} $\to$ \texttt{Window}.
+      Персонаж скользит к конкретному окну.
+\end{itemize}
+
+\subsection{Ключевые дизайн-решения}
+
+\begin{itemize}
+\item \textbf{\texttt{Window} без обратной ссылки на \texttt{Building}}.
+      Окно --- простая неизменяемая сущность (\texttt{data class}).
+      Обратная ссылка породила бы циклическую зависимость и усложнила бы \texttt{equals}/\texttt{hashCode}.
+
+\item \textbf{\texttt{Platform} управляет связями}.
+      Методы \texttt{placeInFrontOf} и \texttt{placeSpeaker} атомарно устанавливают ссылки
+      с обеих сторон, исключая рассогласование состояния.
+
+\item \textbf{\texttt{addressCrowd} вызывает \texttt{crowd.cheer()}}.
+      Оратор является причиной ликования толпы --- это прямая причинно-следственная связь
+      из текста. \texttt{Scene.play()} не должен вызывать \texttt{cheer()} отдельно.
+
+\item \textbf{Предусловие на \texttt{addressCrowd}}.
+      Обращение к толпе возможно только если оратор находится на помосте
+      (\texttt{check(isOnPlatform)}), что отражает физическую логику сцены.
+\end{itemize}
+
+\subsection{UML-диаграмма классов}
+
+\begin{center}
+\begin{tikzpicture}[
+  node distance=1.8cm,
+  cls/.style={rectangle, draw, rounded corners,
+              minimum width=3cm, minimum height=0.8cm,
+              font=\ttfamily\small, align=center},
+  inh/.style={->, thick, draw=black!70, >=open triangle 45},
+  agg/.style={->, thick, draw=black!70, diamond-stealth},
+  assoc/.style={<->, thick, draw=black!50},
+  dep/.style={->, dashed, thick, draw=black!60}
+]
+
+\node[cls] (person)   {Person};
+\node[cls, below right=1.5cm and 2cm of person] (speaker) {Speaker};
+\node[cls, below left=1.5cm and 2cm of speaker] (crowd)   {Crowd};
+\node[cls, below=3.5cm of person] (platform) {Platform};
+\node[cls, left=3cm of platform]  (building) {Building};
+\node[cls, above=1.5cm of building] (window)  {Window};
+\node[cls, right=3cm of platform] (scene)    {Scene};
+
+\draw[inh]   (speaker) -- (person) node[midway, right, font=\small] {extends};
+\draw[dep]   (speaker) -- (crowd)  node[midway, below right, font=\small] {cheer()};
+\draw[dep]   (person)  -- (window) node[midway, above, font=\small, sloped] {slideToWindow};
+\draw[assoc] (platform) -- (building) node[midway, below, font=\small] {$\leftrightarrow$};
+\draw[assoc] (platform) -- (speaker)  node[midway, below, font=\small] {$\leftrightarrow$};
+\draw[agg]   (building) -- (window) node[midway, right, font=\small] {1..*};
+
+\end{tikzpicture}
+\end{center}
+
+\subsection{Последовательность Scene.play()}
+
+Метод \texttt{Scene.play()} воспроизводит нарратив исходного текста в следующем порядке:
+
+\begin{enumerate}
+\item В конструкторе \texttt{Scene}: здание получает величественное окно на 2-м этаже,
+      платформа размещается перед зданием (\texttt{placeInFrontOf}),
+      оратор ставится на платформу (\texttt{placeSpeaker}).
+
+\item \texttt{speaker.addressCrowd(crowd)} --- оратор обращается к толпе;
+      внутри вызывается \texttt{crowd.cheer()}, толпа разражается криками.
+
+\item \texttt{arthur.discover("скольжение по воздуху")} --- Артур осознаёт,
+      что он скользит; наблюдение сохраняется в \texttt{lastDiscovery}.
+
+\item \texttt{arthur.slideToWindow(window)} --- Артур скользит к величественному
+      окну 2-го этажа; \texttt{isSliding = true}, \texttt{targetWindow = window}.
+\end{enumerate}
+
+%================================
+% СВОДНАЯ ТАБЛИЦА ПОКРЫТИЯ
+%================================
+
+\newpage
+\section{Сводная таблица тестового покрытия}
+
+\begin{longtable}{|l|l|p{4.5cm}|l|}
+\hline
+\textbf{Тест} & \textbf{Задание} & \textbf{Что проверяется} & \textbf{Тип} \\
+\hline
+\texttt{testZero} & Task 1 & $\mathrm{arctg}(0) = 0$, EC1 & Граничный \\
+\hline
+\texttt{testOne} & Task 1 & Правая граница $x=1$, $\pi/4$, EC4 & Граничный \\
+\hline
+\texttt{testMinusOne} & Task 1 & Левая граница $x=-1$, EC5 & Граничный \\
+\hline
+\texttt{testAgainstMathAtan} & Task 1 & EC2, EC3 vs эталонная \texttt{Math.atan} & Параметрический \\
+\hline
+\texttt{testOutOfRange} & Task 1 & EC6: $|x|>1$ $\to$ IAE & Негативный \\
+\hline
+\texttt{testNaN} & Task 1 & EC7: NaN $\to$ IAE & Негативный \\
+\hline
+\texttt{testNegativeEpsilon} & Task 1 & EC8: $\varepsilon<0$ $\to$ IAE & Негативный \\
+\hline
+\texttt{testZeroEpsilon} & Task 1 & EC8: $\varepsilon=0$ $\to$ IAE & Негативный \\
+\hline
+\texttt{testOddFunction} & Task 1 & Нечётность $\mathrm{arctg}(-x)=-\mathrm{arctg}(x)$ & Свойство \\
+\hline
+\texttt{testMonotonicity} & Task 1 & Монотонность на $[-1,1]$ & Свойство \\
+\hline
+\texttt{testRange} & Task 1 & $\mathrm{arctg}(x)\in[-\pi/4,\pi/4]$ & Свойство \\
+\hline
+\texttt{testVerySmallX} & Task 1 & $\mathrm{arctg}(x)\approx x$ при $x\to0$ & Свойство \\
+\hline
+\texttt{testKnownValues} & Task 1 & Табличные значения $\pi/6$, $\pi/4$ & Параметрический \\
+\hline
+\texttt{testCoarse/Medium/HighPrecision} & Task 1 & Точность при разных $\varepsilon$ & Точность \\
+\hline
+\hline
+\texttt{testInsertIntoEmpty} & Task 2 & Трассировка insert в пустую кучу & Белый ящик \\
+\hline
+\texttt{testInsertNewMin} & Task 2 & Ветка UPDATE\_MIN при insert & Белый ящик \\
+\hline
+\texttt{testInsertNoUpdate} & Task 2 & Ветка NO\_UPDATE при insert & Белый ящик \\
+\hline
+\texttt{testExtractFromEmpty} & Task 2 & EMPTY при extractMin из пустой кучи & Белый ящик \\
+\hline
+\texttt{testExtractSingle} & Task 2 & SINGLE\_ROOT при одном элементе & Белый ящик \\
+\hline
+\texttt{testExtractWithConsolidate} & Task 2 & CONSOLIDATE запустилась & Белый ящик \\
+\hline
+\texttt{testExtractMinSorting} & Task 2 & Корректность сортировки (8 элементов) & Функциональный \\
+\hline
+\texttt{testDecreaseKeyNoCut} & Task 2 & Ветка NO\_CUT при decreaseKey & Белый ящик \\
+\hline
+\texttt{testDecreaseKeyWithCut} & Task 2 & Ветка CUT при decreaseKey & Белый ящик \\
+\hline
+\texttt{testDecreaseKeyInvalid} & Task 2 & INVALID + IAE при неверном ключе & Негативный \\
+\hline
+\texttt{testDeleteSingle} & Task 2 & Удаление единственного элемента & Функциональный \\
+\hline
+\texttt{testDeleteTracePoints} & Task 2 & DELETE\_START и DELETE\_END & Белый ящик \\
+\hline
+\texttt{testUnionWithEmpty} & Task 2 & OTHER\_EMPTY при union & Белый ящик \\
+\hline
+\texttt{testUnionTwoNonEmpty} & Task 2 & MERGE при слиянии двух куч & Белый ящик \\
+\hline
+\texttt{testCascadingCut} & Task 2 & CASCADING\_MARK/CUT при сложном сценарии & Белый ящик \\
+\hline
+\texttt{testSizeConsistency} & Task 2 & Инвариант size после серии операций & Инвариант \\
+\hline
+\texttt{testMinConsistency} & Task 2 & Инвариант min после insert/extractMin & Инвариант \\
+\hline
+\hline
+\texttt{testPersonSlide} & Task 3 & slideToWindow устанавливает isSliding & Юнит \\
+\hline
+\texttt{testPersonDiscover} & Task 3 & discover сохраняет lastDiscovery & Юнит \\
+\hline
+\texttt{testCrowdCheer} & Task 3 & cheer увеличивает cheerCount & Юнит \\
+\hline
+\texttt{testBuildingAddWindow} & Task 3 & addWindow добавляет окно в здание & Юнит \\
+\hline
+\texttt{testPlatformPlaceInFrontOf} & Task 3 & placeInFrontOf устанавливает связь Platform$\leftrightarrow$Building & Интеграционный \\
+\hline
+\texttt{testPlatformPlaceSpeaker} & Task 3 & placeSpeaker устанавливает связь Platform$\leftrightarrow$Speaker & Интеграционный \\
+\hline
+\texttt{testSpeakerAddressCrowd} & Task 3 & addressCrowd вызывает crowd.cheer() & Интеграционный \\
+\hline
+\texttt{testSpeakerNotOnPlatform} & Task 3 & addressCrowd без помоста $\to$ ISE & Негативный \\
+\hline
+\texttt{testScenePlay} & Task 3 & Полный сюжет: cheer + sliding + discovery & Сценарный \\
+\hline
+\caption{Сводная таблица тестового покрытия по всем заданиям}
+\end{longtable}
+
+%================================
+% ВЫВОД
+%================================
+
+\newpage
+\section{Вывод}
+
+В ходе лабораторной работы были изучены и применены три принципиально разных подхода
+к тестированию программного обеспечения.
+
+\textbf{Задание 1} продемонстрировало методологию <<чёрного ящика>> для математической функции.
+Разбиение области определения на классы эквивалентности (EC1--EC8) позволило минимизировать
+дублирование тестов при максимальном охвате сценариев.
+Проверка математических свойств (нечётность, монотонность, ограниченность) обеспечила
+дополнительный уровень уверенности в корректности алгоритма ряда Тейлора.
+
+\textbf{Задание 2} показало ограниченность метода <<чёрного ящика>> для сложных алгоритмических
+структур: корректный результат не гарантирует корректного внутреннего пути.
+Механизм трассировки (\texttt{TraceListener} + типизированный \texttt{sealed interface TracePoint})
+позволил верифицировать конкретные ветви исполнения --- консолидацию деревьев,
+каскадное вырезание, обновление минимума --- обеспечивая тестирование методом белого ящика
+без нарушения инкапсуляции.
+
+\textbf{Задание 3} ввело практику доменного моделирования: перевод текстового описания
+в объектно-ориентированную модель требует систематического выделения сущностей,
+анализа их отношений и принятия обоснованных дизайн-решений (однонаправленные vs
+двусторонние связи, распределение ответственности).
+
+Совместно все три задания охватывают полный спектр техник тестирования ---
+от спецификационного анализа до верификации структурного покрытия и доменного моделирования.
+
+\end{document}
